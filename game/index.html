@@ -107,10 +107,20 @@ main{max-width:1240px;margin:0 auto;padding-bottom:40px;display:grid;grid-templa
 .status{font-size:13px;color:var(--soft);margin-top:12px;min-height:1.5em}
 .toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:var(--card);font-weight:700;padding:10px 18px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20}
 .toast.show{opacity:1}
-dialog{border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog{border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 32px));overflow:hidden;box-shadow:0 20px 60px rgb(0 0 0/.35);
+  --room:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:var(--room)}
+@supports(height:100dvh){dialog{--room:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}}
+body:has(dialog[open]){overflow:hidden}
 dialog::backdrop{background:rgb(20 10 8/.55)}
-.dl{padding:24px clamp(18px,4vw,32px) 28px}
-.dl h2{margin:0 0 8px;font-size:30px;line-height:1.1;font-weight:900}
+/* pop-ups: title and close button pinned on top, actions pinned at the bottom, only the middle scrolls */
+.dl{display:flex;flex-direction:column;max-height:var(--room);outline:none}
+.dh{display:flex;align-items:center;gap:12px;flex:none;padding:14px 14px 10px clamp(18px,4vw,28px)}
+.dh h2{margin:0;flex:1;font-size:clamp(24px,5vw,30px);line-height:1.1;font-weight:900}
+.x{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--empty);display:grid;place-items:center;padding:0}
+.x svg{width:20px;height:20px}
+.db{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 clamp(18px,4vw,28px) 14px}
+.db>p:first-child{margin-top:0}
+.df{flex:none;display:flex;gap:10px;flex-wrap:wrap;padding:12px clamp(18px,4vw,28px) 16px;border-top:1px solid var(--line)}
 .dl p,.dl li{font-size:16px}
 .dl ul{padding-left:20px;margin:8px 0 16px}
 .dl li{margin-bottom:6px}
@@ -119,6 +129,7 @@ dialog::backdrop{background:rgb(20 10 8/.55)}
 .btn{border:0;border-radius:999px;padding:10px 22px;min-height:46px;font-weight:800;background:var(--ink);color:var(--card)}
 .btn.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .lvls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+@media(max-width:600px){.lvls{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lb{min-height:68px;padding:8px;border-radius:8px}.lb span{font-size:14px}.lb b{font-size:12px}.lb .stars svg{width:13px;height:13px}}
 .lb{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:10px;text-align:left;min-height:84px;display:grid;align-content:start;gap:2px}
 .lb b{font-size:13px;color:var(--soft)}
 .lb span{font-weight:800;font-size:15px;line-height:1.2}
@@ -162,8 +173,9 @@ dialog::backdrop{background:rgb(20 10 8/.55)}
   </aside>
 </main>
 <div class="toast" id="toast"></div>
-<dialog id="dHelp"><div class="dl">
-  <h2>How to play</h2>
+<dialog id="dHelp"><div class="dl" tabindex="-1" autofocus>
+  <div class="dh"><h2>How to play</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div class="db">
   <p>Every board is a small crossword with a theme instead of clues. Each word in the grid fits the theme somehow.</p>
   <ul>
     <li>Pick a word by clicking its squares or its row in the word list, type a guess, and press Enter. Guesses must be real words.</li>
@@ -174,19 +186,22 @@ dialog::backdrop{background:rgb(20 10 8/.55)}
   </ul>
   <div class="demo"><span class="t g">B</span><span class="t">R</span><span class="t y">E</span><span class="t">A</span><span class="t">D</span></div>
   <p style="font-size:14px;color:var(--soft)">Guessing BREAD for a word: B is right where it is, E is somewhere else in the word, and R, A and D aren't in it.</p>
-  <div class="row"><button class="btn" id="hOk">Let's play</button></div>
+  </div>
+  <div class="df"><button class="btn" id="hOk">Let's play</button></div>
 </div></dialog>
-<dialog id="dBoards"><div class="dl">
-  <h2>Boards</h2>
+<dialog id="dBoards"><div class="dl" tabindex="-1" autofocus>
+  <div class="dh"><h2>Boards</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div class="db">
   <p style="margin:0;color:var(--soft)">Solve a board to unlock the next one. Replay any board to chase three stars.</p>
   <div class="lvls" id="lvls"></div>
-  <div class="row"><button class="btn alt" id="bClose">Close</button></div>
+  </div>
 </div></dialog>
-<dialog id="dEnd"><div class="dl" id="endBody"></div></dialog>
+<dialog id="dEnd"><div class="dl" id="endBody" tabindex="-1" autofocus></div></dialog>
 <script>
 {
 const $ = (s) => document.querySelector(s);
 const KEY = "crossguess.v1";
+const XBTN = '<button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>';
 const STAR = '<svg viewBox="0 0 24 24"><path class="CL" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 const starsHtml = (n, of = 3) => Array.from({ length: of }, (_, i) => STAR.replace("CL", i < n ? "st-on" : "st-off")).join("");
 let LV = [], DICT = null, dictState = "loading";
@@ -311,12 +326,13 @@ function finish(won) {
   const last = st.li === LV.length - 1;
   const s = won ? starsFor(st.used, L().budget) : 0;
   $("#endBody").innerHTML = won
-    ? `<h2>${last ? "That's all 30!" : "Board solved"}</h2>
-       <div class="big"><span class="stars">${starsHtml(s)}</span></div>
-       <p>You used ${st.used} of ${L().budget} guesses on “${esc(L().t)}”.${s < 3 ? ` Three stars needs ${starThresholds(L().budget)[0]} or fewer.` : ""}</p>
-       <div class="row">${last ? "" : '<button class="btn" id="eNext">Next board</button>'}<button class="btn alt" id="eAgain">Play again</button><button class="btn alt" id="eBoards">All boards</button></div>`
-    : `<h2>Out of guesses</h2><p>The missing letters are shown in red on the grid. Have another go: the board starts fresh.</p>
-       <div class="row"><button class="btn" id="eAgain">Try again</button><button class="btn alt" id="eClose">Look at the grid</button></div>`;
+    ? `<div class="dh"><h2>${last ? "That's all 30!" : "Board solved"}</h2>${XBTN}</div>
+       <div class="db"><div class="big"><span class="stars">${starsHtml(s)}</span></div>
+       <p>You used ${st.used} of ${L().budget} guesses on “${esc(L().t)}”.${s < 3 ? ` Three stars needs ${starThresholds(L().budget)[0]} or fewer.` : ""}</p></div>
+       <div class="df">${last ? "" : '<button class="btn" id="eNext">Next board</button>'}<button class="btn alt" id="eAgain">Play again</button><button class="btn alt" id="eBoards">All boards</button></div>`
+    : `<div class="dh"><h2>Out of guesses</h2>${XBTN}</div>
+       <div class="db"><p>The missing letters are shown in red on the grid. Have another go: the board starts fresh.</p></div>
+       <div class="df"><button class="btn" id="eAgain">Try again</button><button class="btn alt" id="eClose">Look at the grid</button></div>`;
   const dlg = $("#dEnd");
   $("#eNext")?.addEventListener("click", () => { dlg.close(); openBoard(st.li + 1); });
   $("#eAgain")?.addEventListener("click", () => { dlg.close(); save.boards[st.li] = null; openBoard(st.li); });
@@ -486,7 +502,7 @@ function showBoards() {
 }
 $("#lvls").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.disabled) return; $("#dBoards").close(); openBoard(+b.dataset.l); });
 $("#bBoards").addEventListener("click", showBoards);
-$("#bClose").addEventListener("click", () => $("#dBoards").close());
+document.addEventListener("click", (e) => { const x = e.target.closest("[data-close]"); if (x) x.closest("dialog").close(); });
 $("#bHelp").addEventListener("click", () => $("#dHelp").showModal());
 $("#hOk").addEventListener("click", () => $("#dHelp").close());
 for (const id of ["#dHelp", "#dBoards", "#dEnd"]) $(id).addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

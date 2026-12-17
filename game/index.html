@@ -16,6 +16,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+button{-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--cur);outline-offset:2px}
@@ -43,7 +45,7 @@ main{max-width:1240px;margin:0 auto;padding-bottom:40px;display:grid;grid-templa
 .st-on{fill:var(--y)}.st-off{fill:var(--line)}
 .gridwrap{display:flex;justify-content:center;padding:6px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:3px;width:min(100%,calc(var(--cols)*50px));container-type:inline-size}
-.cell{aspect-ratio:1;position:relative;display:grid;place-items:center;border:2px solid var(--line);border-radius:5px;background:var(--card);font-weight:800;font-size:calc(52cqw / var(--cols));line-height:1;text-transform:uppercase;user-select:none;cursor:pointer;padding:0}
+.cell{aspect-ratio:1;position:relative;display:grid;place-items:center;border:2px solid var(--line);border-radius:5px;background:var(--card);font-weight:800;font-size:calc(52cqw / var(--cols));line-height:1;text-transform:uppercase;user-select:none;cursor:pointer;padding:0;overflow:hidden;min-height:0}
 .cell.sp{border:0;background:transparent;cursor:default}
 .cell small{position:absolute;top:1px;left:3px;font-size:max(9px,calc(17cqw / var(--cols)));font-weight:700;line-height:1.1;color:var(--soft)}
 .cell.act{background:var(--act);border-color:var(--cur)}
@@ -62,14 +64,17 @@ main{max-width:1240px;margin:0 auto;padding-bottom:40px;display:grid;grid-templa
 .shake{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .now{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
-.nowhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.nowhead{display:flex;align-items:baseline;gap:14px;white-space:nowrap;overflow:hidden;height:28px}
 .nowhead b{font-size:18px}
-.nowhead span{color:var(--soft);font-size:14px}
+.nowhead span{color:var(--soft);font-size:14px;overflow:hidden;text-overflow:ellipsis}
 .tray{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.now .tray{flex-wrap:nowrap;overflow-x:auto;height:28px;scrollbar-width:none}
+.hint{color:var(--soft);font-size:14px;white-space:nowrap}
 .chip{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:var(--y);color:#fff;font-weight:800;font-size:15px}
 .chip.sm{width:22px;height:22px;font-size:13px;border-radius:4px}
-.hist{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto}
-.hrow{display:flex;gap:3px}
+.hist{display:flex;gap:12px;align-items:center;overflow-x:auto;height:28px;scrollbar-width:none}
+.hist.end{height:auto;overflow:visible}
+.hrow{display:flex;gap:2px;flex:none}
 .t{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:4px;font-weight:800;font-size:13px;color:#fff;background:var(--b)}
 .t.g{background:var(--g)}.t.y{background:var(--y)}
 .t.o{background:transparent;border:2px solid var(--line);color:var(--ink)}
@@ -131,7 +136,8 @@ dialog::backdrop{background:rgb(20 10 8/.55)}
     </div>
     <div class="gridwrap"><div class="grid" id="grid"></div></div>
     <div class="now">
-      <div class="nowhead"><b id="nowName">—</b><span id="nowInfo"></span><div class="tray" id="nowTray"></div></div>
+      <div class="nowhead"><b id="nowName">—</b><span id="nowInfo"></span></div>
+      <div class="tray" id="nowTray"></div>
       <div class="hist" id="hist"></div>
       <div class="kb" id="kb"></div>
     </div>
@@ -334,16 +340,24 @@ function render() {
   const [t3, t2] = starThresholds(lv.budget);
   $("#bar").innerHTML = `<i style="width:${(left / lv.budget) * 100}%"></i><u style="left:${(1 - t3 / lv.budget) * 100}%"></u><u style="left:${(1 - t2 / lv.budget) * 100}%"></u>`;
 
-  // grid
+  // grid: the cells are built once per board and then only updated in place, so a tap never
+  // destroys the element under the finger (that made phones jump the page around).
   const g = $("#grid");
-  g.style.setProperty("--cols", lv.cols);
-  const starts = {}; lv.words.forEach((w) => (starts[key(w.r, w.c)] = w.n));
+  if (g.dataset.li !== String(st.li)) {
+    g.dataset.li = st.li;
+    g.style.setProperty("--cols", lv.cols);
+    const starts = {}; lv.words.forEach((w) => (starts[key(w.r, w.c)] = w.n));
+    let html = "";
+    for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
+      const k = key(r, c);
+      html += cellWords[k] ? `<button class="cell" data-k="${k}" tabindex="-1">${starts[k] ? `<small>${starts[k]}</small>` : ""}<span></span></button>` : '<div class="cell sp" aria-hidden="true"></div>';
+    }
+    g.innerHTML = html;
+  }
   const actCells = play ? cellsOf(lv.words[aw]) : [];
   const d = st.drafts[aw] || {};
-  let html = "";
-  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
-    const k = key(r, c);
-    if (!cellWords[k]) { html += '<div class="cell sp" aria-hidden="true"></div>'; continue; }
+  for (const el of g.querySelectorAll("[data-k]")) {
+    const k = el.dataset.k, [r, c] = k.split(",").map(Number);
     const cls = ["cell"]; let ch = "", style = "";
     const ai = actCells.indexOf(k);
     if (st.locked[k]) { cls.push("g"); ch = st.locked[k]; }
@@ -358,26 +372,37 @@ function render() {
     if (st.status === "lost" && !st.locked[k]) {
       const w = lv.words[cellWords[k][0]]; cls.push("miss"); ch = w.a[cellsOf(w).indexOf(k)];
     }
-    const num = starts[k] ? `<small>${starts[k]}</small>` : "";
-    html += `<button class="${cls.join(" ")}" data-k="${k}" style="${style}" aria-label="Row ${r + 1} column ${c + 1}${ch ? ", " + ch : ""}" tabindex="-1">${num}${ch}</button>`;
+    const keep = el.classList.contains("win") ? " win" : "";
+    if (el.className !== cls.join(" ") + keep) el.className = cls.join(" ") + keep;
+    el.style.cssText = style;
+    el.lastChild.textContent = ch;
+    el.setAttribute("aria-label", `Row ${r + 1} column ${c + 1}${ch ? ", " + ch : ""}`);
   }
-  g.innerHTML = html;
 
-  // active word panel
+  // active word panel: every line here has a fixed height while playing, so the keyboard below never moves
   const w = lv.words[aw];
   $("#nowName").textContent = play ? label(w) : st.status === "won" ? "Board complete" : "Out of guesses";
   $("#nowInfo").textContent = play ? `${w.a.length} letters · ${st.hist[aw].length} guess${st.hist[aw].length === 1 ? "" : "es"} here` : "";
-  $("#nowTray").innerHTML = play ? yellows(aw).map((y) => `<span class="chip" title="${y} is in this word, somewhere else">${y}</span>`).join("") : "";
-  $("#hist").innerHTML = play ? st.hist[aw].slice().reverse().map(([gs, fb]) => `<div class="hrow">${[...gs].map((ch, i) => `<span class="t ${fb[i]}">${ch}</span>`).join("")}</div>`).join("")
+  const ys = play ? yellows(aw) : [];
+  $("#nowTray").innerHTML = !play ? "" : ys.length ? ys.map((y) => `<span class="chip" title="${y} is in this word, somewhere else">${y}</span>`).join("") : '<span class="hint">Yellow letters for this word go here</span>';
+  $("#hist").innerHTML = play ? (st.hist[aw].length ? st.hist[aw].slice().reverse().map(([gs, fb]) => `<div class="hrow">${[...gs].map((ch, i) => `<span class="t ${fb[i]}">${ch}</span>`).join("")}</div>`).join("") : '<span class="hint">Past guesses for this word show here</span>')
     : `<div class="row" style="margin:0">${st.status === "won" && st.li < LV.length - 1 ? '<button class="btn" data-act="next">Next board</button>' : ""}<button class="btn ${st.status === "won" ? "alt" : ""}" data-act="again">${st.status === "won" ? "Play again" : "Try again"}</button></div>`;
+  $("#hist").classList.toggle("end", !play);
+  $("#hist").scrollLeft = 0;
 
-  // keyboard
+  // keyboard: built once, then only its colours change
+  const kb = $("#kb");
+  if (!kb.firstChild) {
+    kb.innerHTML = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"].map((row) => `<div class="kr">${[...row].map((ch) =>
+      ch === "+" ? '<button class="k wide" data-key="Enter">Enter</button>'
+      : ch === "-" ? '<button class="k wide" data-key="Backspace" aria-label="Delete">⌫</button>'
+      : `<button class="k" data-key="${ch}">${ch}</button>`).join("")}</div>`).join("");
+  }
   const ks = play ? keyStates(aw) : {};
-  const rows = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"];
-  $("#kb").innerHTML = rows.map((row) => `<div class="kr">${[...row].map((ch) =>
-    ch === "+" ? '<button class="k wide" data-key="Enter">Enter</button>'
-    : ch === "-" ? '<button class="k wide" data-key="Backspace" aria-label="Delete">⌫</button>'
-    : `<button class="k ${ks[ch] || ""}" data-key="${ch}">${ch}</button>`).join("")}</div>`).join("");
+  for (const b of kb.querySelectorAll(".k:not(.wide)")) {
+    const want = "k" + (ks[b.dataset.key] ? " " + ks[b.dataset.key] : "");
+    if (b.className !== want) b.className = want;
+  }
 
   // word list
   const sec = (dir, name) => {
@@ -419,6 +444,8 @@ $("#hist").addEventListener("click", (e) => {
   if (a === "next") openBoard(st.li + 1);
   if (a === "again") { save.boards[st.li] = null; openBoard(st.li); }
 });
+// Taps on the grid and keyboard must not move focus: a focused button that gets re-drawn can make phones scroll.
+for (const id of ["#kb", "#grid"]) $(id).addEventListener("mousedown", (e) => e.preventDefault());
 $("#kb").addEventListener("click", (e) => { const b = e.target.closest("[data-key]"); if (b) press(b.dataset.key); });
 function press(k) {
   if (k === "Enter") submit();

@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Crossguess</title>
 <meta name="claude:search" content="Crossguess is a word puzzle game that crosses a freeform crossword grid with Wordle-style guessing. Each of 30 boards has a theme instead of clues; you guess whole words, correct letters lock in green and fill crossing words, and misplaced letters collect in yellow beside each word. All words share one pool of guesses, and boards earn one to three stars.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crossguess">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#d9472b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2a1310" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800;900&display=swap" rel="stylesheet">
@@ -21,12 +30,13 @@ button{-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--cur);outline-offset:2px}
-.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:18px 14px;color:var(--head);max-width:1240px;margin:auto}
-header h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:900;margin:0;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:12px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:12px;color:var(--head);max-width:1240px;margin:auto}
+header h1{font-size:clamp(26px,4.4vw,42px);line-height:1.05;font-weight:900;margin:0;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;white-space:nowrap}
 header h1 svg{width:.9em;height:.9em;flex:none}
 header nav{margin-left:auto;display:flex;gap:8px}
-.hb{background:transparent;border:2px solid currentColor;border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700;color:var(--head)}
+.hb{background:transparent;border:2px solid currentColor;border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700;color:var(--head);display:inline-flex;align-items:center;gap:8px}
+.hb svg{width:20px;height:20px;fill:currentColor;flex:none}
 .hb:hover{background:rgb(255 255 255/.14)}
 main{max-width:1240px;margin:0 auto;padding-bottom:40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
@@ -117,13 +127,15 @@ dialog::backdrop{background:rgb(20 10 8/.55)}
 .lb .stars svg{width:15px;height:15px}
 .demo{display:flex;gap:3px;margin:6px 0}
 @media(prefers-reduced-motion:reduce){.cell.rv,.cell.win,.shake{animation:none}.bar i{transition:none}}
-@media(max-width:600px){.k{min-height:48px;font-size:15px}.kr{gap:4px}.meter{margin-left:0;max-width:none}}
+@media(max-width:600px){.k{min-height:48px;font-size:15px}.kr{gap:4px}.meter{margin-left:0;max-width:none}
+.hb{width:44px;padding:0;justify-content:center}.hb span{display:none}
+.card{padding:14px;border-radius:14px}.top{margin-bottom:10px}.top h2{font-size:24px}main{gap:12px}.now{margin-top:10px;padding-top:10px;gap:6px}}
 </style>
 </head>
 <body>
 <header class="band">
   <h1><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="#fff"/><rect x="13" y="1" width="10" height="10" rx="2" fill="#3f8f47"/><rect x="1" y="13" width="10" height="10" rx="2" fill="#c79a1c"/><rect x="13" y="13" width="10" height="10" rx="2" fill="#fff" opacity=".35"/></svg>Crossguess</h1>
-  <nav><button class="hb" id="bBoards">Boards</button><button class="hb" id="bHelp">How to play</button></nav>
+  <nav><button class="hb" id="bBoards" aria-label="Boards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Boards</span></button><button class="hb" id="bHelp" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.1 2.7c-.8.4-1.3 1.1-1.3 2V14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.5"/></svg><span>How to play</span></button></nav>
 </header>
 <main class="band">
   <section class="card" id="play">

@@ -10,7 +10,8 @@ Add to Home Screen to play it fullscreen like an app.
 
 ## Layout
 
-- `game/` is the whole site: `index.html`, `levels.json` (board layouts and guess budgets),
+- `game/` is the whole site: `index.html`, `levels.json` (board layouts and guess budgets), `sw.js`
+  (service worker that saves the game for offline play),
   `words.txt` (accepted guesses), the app manifest and icons. Every push to `main` deploys it to
   GitHub Pages (`.github/workflows/pages.yml`).
 - `src/themes.js` lists the board themes and candidate words.

@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossguess</title>
+<meta name="claude:search" content="Crossguess is a word puzzle game that crosses a freeform crossword grid with Wordle-style guessing. Each of 30 boards has a theme instead of clues; you guess whole words, correct letters lock in green and fill crossing words, and misplaced letters collect in yellow beside each word. All words share one pool of guesses, and boards earn one to three stars.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#d9472b,#2a1310);--card:light-dark(#fff,#1d1b1f);--ink:light-dark(#16151a,#f1ede8);--soft:light-dark(#6b6872,#a8a3ad);
+--line:light-dark(#d6d3dc,#3b3840);--empty:light-dark(#f4f2f6,#26242a);--head:light-dark(#fff,#f1ede8);
+--g:#3f8f47;--y:#c79a1c;--b:light-dark(#8a8d90,#55585c);--act:light-dark(#fde7a8,#4a3d14);--cur:light-dark(#f7c948,#8a6d10);--miss:light-dark(#d9472b,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--cur);outline-offset:2px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:18px 14px;color:var(--head);max-width:1240px;margin:auto}
+header h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:900;margin:0;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
+header h1 svg{width:.9em;height:.9em;flex:none}
+header nav{margin-left:auto;display:flex;gap:8px}
+.hb{background:transparent;border:2px solid currentColor;border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700;color:var(--head)}
+.hb:hover{background:rgb(255 255 255/.14)}
+main{max-width:1240px;margin:0 auto;padding-bottom:40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:18px;padding:clamp(16px,2.4vw,28px);box-shadow:0 10px 30px rgb(0 0 0/.18)}
+.top{display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px;margin-bottom:16px}
+.top .lv{font-size:14px;color:var(--soft);font-weight:700}
+.top h2{font-size:clamp(26px,3.6vw,36px);line-height:1.05;margin:2px 0 0;font-weight:800}
+.meter{margin-left:auto;min-width:200px;flex:1 1 220px;max-width:340px}
+.mrow{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.mrow b{font-size:20px}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--empty);overflow:hidden;margin-top:6px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--g);border-radius:6px;transition:width .3s}
+.bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}
+.stars{display:inline-flex;gap:2px;vertical-align:-3px}
+.stars svg{width:18px;height:18px}
+.st-on{fill:var(--y)}.st-off{fill:var(--line)}
+.gridwrap{display:flex;justify-content:center;padding:6px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:3px;width:min(100%,calc(var(--cols)*50px));container-type:inline-size}
+.cell{aspect-ratio:1;position:relative;display:grid;place-items:center;border:2px solid var(--line);border-radius:5px;background:var(--card);font-weight:800;font-size:calc(52cqw / var(--cols));line-height:1;text-transform:uppercase;user-select:none;cursor:pointer;padding:0}
+.cell.sp{border:0;background:transparent;cursor:default}
+.cell small{position:absolute;top:1px;left:3px;font-size:max(9px,calc(17cqw / var(--cols)));font-weight:700;line-height:1.1;color:var(--soft)}
+.cell.act{background:var(--act);border-color:var(--cur)}
+.cell.cur{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.cell.pen{border-color:var(--soft)}
+.cell.g{background:var(--g);border-color:var(--g);color:#fff}
+.cell.g small,.cell.rv small{color:rgb(255 255 255/.85)}
+.cell.rv{color:#fff;animation:flip .5s both}
+.cell.rv-g{background:var(--g);border-color:var(--g)}
+.cell.rv-y{background:var(--y);border-color:var(--y)}
+.cell.rv-b{background:var(--b);border-color:var(--b)}
+.cell.miss{color:var(--miss)}
+.cell.win{animation:hop .5s both}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes hop{50%{transform:translateY(-18%)}}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.now{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.nowhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.nowhead b{font-size:18px}
+.nowhead span{color:var(--soft);font-size:14px}
+.tray{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:var(--y);color:#fff;font-weight:800;font-size:15px}
+.chip.sm{width:22px;height:22px;font-size:13px;border-radius:4px}
+.hist{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto}
+.hrow{display:flex;gap:3px}
+.t{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:4px;font-weight:800;font-size:13px;color:#fff;background:var(--b)}
+.t.g{background:var(--g)}.t.y{background:var(--y)}
+.t.o{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.kb{display:grid;gap:6px;margin-top:6px;touch-action:manipulation}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1 1 0;max-width:46px;min-height:52px;border:0;border-radius:6px;background:var(--empty);font-weight:800;font-size:16px;padding:0}
+.k.wide{max-width:72px;flex-grow:1.6;font-size:13px}
+.k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:var(--b);color:#fff;opacity:.85}
+.side h3{margin:0 0 4px;font-size:20px;font-weight:800}
+.side p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.wl{display:grid;gap:4px}
+.wl h4{margin:10px 0 2px;font-size:13px;color:var(--soft);font-weight:700}
+.wr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:0;background:transparent;text-align:left;padding:7px 8px;border-radius:8px;min-height:44px;width:100%}
+.wr:hover{background:var(--empty)}
+.wr.on{background:var(--act)}
+.wr .n{width:30px;font-weight:800;font-size:14px;flex:none}
+.wr .tiles{display:flex;gap:2px;flex:none}
+.wr .tiles .t{width:22px;height:22px;font-size:12px}
+.wr .ok{color:var(--g);font-weight:800;font-size:14px}
+.status{font-size:13px;color:var(--soft);margin-top:12px;min-height:1.5em}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:var(--card);font-weight:700;padding:10px 18px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:20}
+.toast.show{opacity:1}
+dialog{border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(20 10 8/.55)}
+.dl{padding:24px clamp(18px,4vw,32px) 28px}
+.dl h2{margin:0 0 8px;font-size:30px;line-height:1.1;font-weight:900}
+.dl p,.dl li{font-size:16px}
+.dl ul{padding-left:20px;margin:8px 0 16px}
+.dl li{margin-bottom:6px}
+.big .stars svg{width:46px;height:46px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{border:0;border-radius:999px;padding:10px 22px;min-height:46px;font-weight:800;background:var(--ink);color:var(--card)}
+.btn.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.lvls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.lb{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:10px;text-align:left;min-height:84px;display:grid;align-content:start;gap:2px}
+.lb b{font-size:13px;color:var(--soft)}
+.lb span{font-weight:800;font-size:15px;line-height:1.2}
+.lb.cur{border-color:var(--ink)}
+.lb:disabled{opacity:.45;cursor:not-allowed}
+.lb .stars svg{width:15px;height:15px}
+.demo{display:flex;gap:3px;margin:6px 0}
+@media(prefers-reduced-motion:reduce){.cell.rv,.cell.win,.shake{animation:none}.bar i{transition:none}}
+@media(max-width:600px){.k{min-height:48px;font-size:15px}.kr{gap:4px}.meter{margin-left:0;max-width:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill="#fff"/><rect x="13" y="1" width="10" height="10" rx="2" fill="#3f8f47"/><rect x="1" y="13" width="10" height="10" rx="2" fill="#c79a1c"/><rect x="13" y="13" width="10" height="10" rx="2" fill="#fff" opacity=".35"/></svg>Crossguess</h1>
+  <nav><button class="hb" id="bBoards">Boards</button><button class="hb" id="bHelp">How to play</button></nav>
+</header>
+<main class="band">
+  <section class="card" id="play">
+    <div class="top">
+      <div><div class="lv" id="lvl">Board 1 of 30</div><h2 id="theme">Loading…</h2></div>
+      <div class="meter">
+        <div class="mrow"><span>Guesses left <b id="left">0</b> / <span id="budget">0</span></span><span class="stars" id="nowStars"></span></div>
+        <div class="bar" id="bar"><i></i></div>
+      </div>
+    </div>
+    <div class="gridwrap"><div class="grid" id="grid"></div></div>
+    <div class="now">
+      <div class="nowhead"><b id="nowName">—</b><span id="nowInfo"></span><div class="tray" id="nowTray"></div></div>
+      <div class="hist" id="hist"></div>
+      <div class="kb" id="kb"></div>
+    </div>
+  </section>
+  <aside class="card side">
+    <h3>Words</h3>
+    <p>Yellow letters sit beside the word they belong to: they're in it, just not where you put them.</p>
+    <div class="wl" id="wl"></div>
+    <div class="status" id="status"></div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<dialog id="dHelp"><div class="dl">
+  <h2>How to play</h2>
+  <p>Every board is a small crossword with a theme instead of clues. Each word in the grid fits the theme somehow.</p>
+  <ul>
+    <li>Pick a word by clicking its squares or its row in the word list, type a guess, and press Enter. Guesses must be real words.</li>
+    <li>Right letter, right square: it turns <b style="color:var(--g)">green</b> and stays, filling in any word that crosses it too.</li>
+    <li>Right letter, wrong square: it shows up in <b style="color:var(--y)">yellow</b> beside that word.</li>
+    <li>Gray keys are letters that aren't in the word you're on.</li>
+    <li>All words share one pool of guesses. Finish with more left over to earn more stars.</li>
+  </ul>
+  <div class="demo"><span class="t g">B</span><span class="t">R</span><span class="t y">E</span><span class="t">A</span><span class="t">D</span></div>
+  <p style="font-size:14px;color:var(--soft)">Guessing BREAD for a word: B is right where it is, E is somewhere else in the word, and R, A and D aren't in it.</p>
+  <div class="row"><button class="btn" id="hOk">Let's play</button></div>
+</div></dialog>
+<dialog id="dBoards"><div class="dl">
+  <h2>Boards</h2>
+  <p style="margin:0;color:var(--soft)">Solve a board to unlock the next one. Replay any board to chase three stars.</p>
+  <div class="lvls" id="lvls"></div>
+  <div class="row"><button class="btn alt" id="bClose">Close</button></div>
+</div></dialog>
+<dialog id="dEnd"><div class="dl" id="endBody"></div></dialog>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const KEY = "crossguess.v1";
+const STAR = '<svg viewBox="0 0 24 24"><path class="CL" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+const starsHtml = (n, of = 3) => Array.from({ length: of }, (_, i) => STAR.replace("CL", i < n ? "st-on" : "st-off")).join("");
+let LV = [], DICT = null, dictState = "loading";
+let save = { v: 1, stars: {}, boards: {}, cur: 0, seenHelp: false };
+let st = null, reveal = null, cellWords = {};
+
+const key = (r, c) => r + "," + c;
+const L = () => LV[st.li];
+const cellsOf = (w) => [...w.a].map((_, i) => (w.d === "A" ? key(w.r, w.c + i) : key(w.r + i, w.c)));
+const label = (w) => w.n + (w.d === "A" ? " Across" : " Down");
+const isSolved = (wi) => cellsOf(L().words[wi]).every((c) => st.locked[c]);
+const starThresholds = (b) => [Math.round(b * 0.55), Math.round(b * 0.75)];
+const starsFor = (used, b) => { const [a, c] = starThresholds(b); return used <= a ? 3 : used <= c ? 2 : 1; };
+
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+function feedback(guess, ans) {
+  const res = Array(ans.length).fill("b"), left = {};
+  for (let i = 0; i < ans.length; i++) if (guess[i] === ans[i]) res[i] = "g"; else left[ans[i]] = (left[ans[i]] || 0) + 1;
+  for (let i = 0; i < ans.length; i++) if (res[i] !== "g" && left[guess[i]]) { res[i] = "y"; left[guess[i]]--; }
+  return res.join("");
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1600);
+}
+function unlockedUpTo() { let u = 0; while (save.stars[u] && u < LV.length - 1) u++; return u; }
+
+function newBoard(li) { return { li, used: 0, locked: {}, hist: LV[li].words.map(() => []), drafts: {}, aw: 0, pos: 0, status: "play" }; }
+function openBoard(li) {
+  save.cur = li;
+  st = save.boards[li] && save.boards[li].status === "play" ? save.boards[li] : newBoard(li);
+  save.boards[li] = st;
+  cellWords = {};
+  L().words.forEach((w, wi) => cellsOf(w).forEach((c) => (cellWords[c] ||= []).push(wi)));
+  if (st.status === "play") select(isSolved(st.aw) ? nextUnsolved(st.aw) : st.aw);
+  persist(); render();
+}
+
+// ----- cursor helpers -----
+function draft() { return (st.drafts[st.aw] ||= {}); }
+function openAt(i) { const c = cellsOf(L().words[st.aw])[i]; return c && !st.locked[c]; }
+function nextOpen(from) { const n = L().words[st.aw].a.length; for (let i = from; i < n; i++) if (openAt(i)) return i; return -1; }
+function prevOpen(from) { for (let i = from; i >= 0; i--) if (openAt(i)) return i; return -1; }
+function select(wi, at) {
+  if (wi < 0) return;
+  st.aw = wi;
+  st.pos = at != null && openAt(at) ? at : nextOpen(0);
+  if (st.pos < 0) st.pos = 0;
+}
+function nextUnsolved(from, dir = 1) {
+  const n = L().words.length;
+  for (let s = 1; s <= n; s++) { const i = (((from + dir * s) % n) + n) % n; if (!isSolved(i)) return i; }
+  return -1;
+}
+
+// ----- input -----
+function typeLetter(ch) {
+  if (st.status !== "play" || reveal) return;
+  let p = openAt(st.pos) ? st.pos : nextOpen(st.pos);
+  if (p < 0) p = prevOpen(L().words[st.aw].a.length - 1);
+  if (p < 0) return;
+  draft()[p] = ch;
+  const nx = nextOpen(p + 1);
+  st.pos = nx < 0 ? p : nx;
+  render();
+}
+function backspace() {
+  if (st.status !== "play" || reveal) return;
+  const d = draft();
+  let p = st.pos;
+  if (!(openAt(p) && d[p])) p = prevOpen(p - 1);
+  if (p >= 0) { delete d[p]; st.pos = p; }
+  render();
+}
+function shake() {
+  const els = cellsOf(L().words[st.aw]).map((c) => document.querySelector(`[data-k="${c}"]`));
+  els.forEach((e) => { e.classList.remove("shake"); void e.offsetWidth; e.classList.add("shake"); });
+}
+function submit() {
+  if (st.status !== "play" || reveal) return;
+  const w = L().words[st.aw], cs = cellsOf(w), d = draft();
+  const letters = cs.map((c, i) => st.locked[c] || d[i]);
+  if (letters.some((x) => !x)) { shake(); return toast("Not enough letters"); }
+  const guess = letters.join("");
+  if (DICT && !DICT.has(guess)) { shake(); return toast("Not in word list"); }
+  if (st.hist[st.aw].some(([g]) => g === guess)) { shake(); return toast("Already tried that one"); }
+  const fb = feedback(guess, w.a);
+  st.used++;
+  st.hist[st.aw].push([guess, fb]);
+  const before = L().words.map((_, i) => isSolved(i));
+  [...fb].forEach((f, i) => { if (f === "g") st.locked[cs[i]] = w.a[i]; });
+  st.drafts[st.aw] = {}; 
+  reveal = { wi: st.aw, guess, fb };
+  render();
+  setTimeout(() => {
+    reveal = null;
+    const nowSolved = L().words.map((_, i) => isSolved(i));
+    const gained = nowSolved.filter((s, i) => s && !before[i]).length;
+    if (nowSolved.every(Boolean)) return finish(true);
+    if (st.used >= L().budget) return finish(false);
+    if (isSolved(st.aw)) {
+      toast(gained > 1 ? `Nice! ${gained} words solved` : "Solved!");
+      // prefer an unsolved word that crosses the one just finished
+      const cross = cs.flatMap((c) => cellWords[c]).find((i) => !isSolved(i));
+      select(cross != null ? cross : nextUnsolved(st.aw));
+    } else {
+      st.pos = nextOpen(0);
+      if (gained) toast(gained > 1 ? `${gained} crossing words solved` : "A crossing word solved");
+    }
+    persist(); render();
+  }, w.a.length * 110 + 520);
+}
+function finish(won) {
+  st.status = won ? "won" : "lost";
+  if (won) {
+    const s = starsFor(st.used, L().budget);
+    save.stars[st.li] = Math.max(save.stars[st.li] || 0, s);
+    if (st.li < LV.length - 1) save.cur = st.li + 1; // a reload lands on the next board
+  }
+  persist(); render();
+  if (won) document.querySelectorAll(".cell.g").forEach((e, i) => { e.style.animationDelay = (i % 12) * 40 + "ms"; e.classList.add("win"); });
+  const last = st.li === LV.length - 1;
+  const s = won ? starsFor(st.used, L().budget) : 0;
+  $("#endBody").innerHTML = won
+    ? `<h2>${last ? "That's all 30!" : "Board solved"}</h2>
+       <div class="big"><span class="stars">${starsHtml(s)}</span></div>
+       <p>You used ${st.used} of ${L().budget} guesses on “${esc(L().t)}”.${s < 3 ? ` Three stars needs ${starThresholds(L().budget)[0]} or fewer.` : ""}</p>
+       <div class="row">${last ? "" : '<button class="btn" id="eNext">Next board</button>'}<button class="btn alt" id="eAgain">Play again</button><button class="btn alt" id="eBoards">All boards</button></div>`
+    : `<h2>Out of guesses</h2><p>The missing letters are shown in red on the grid. Have another go: the board starts fresh.</p>
+       <div class="row"><button class="btn" id="eAgain">Try again</button><button class="btn alt" id="eClose">Look at the grid</button></div>`;
+  const dlg = $("#dEnd");
+  $("#eNext")?.addEventListener("click", () => { dlg.close(); openBoard(st.li + 1); });
+  $("#eAgain")?.addEventListener("click", () => { dlg.close(); save.boards[st.li] = null; openBoard(st.li); });
+  $("#eBoards")?.addEventListener("click", () => { dlg.close(); showBoards(); });
+  $("#eClose")?.addEventListener("click", () => dlg.close());
+  setTimeout(() => dlg.showModal(), won ? 700 : 200);
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ----- derived per-word info -----
+function yellows(wi) {
+  const out = [];
+  for (const [g, fb] of st.hist[wi]) [...fb].forEach((f, i) => { if (f === "y" && !out.includes(g[i])) out.push(g[i]); });
+  return out;
+}
+function keyStates(wi) {
+  const s = {}, rank = { b: 1, y: 2, g: 3 };
+  const put = (ch, v) => { if (!s[ch] || rank[v] > rank[s[ch]]) s[ch] = v; };
+  for (const [g, fb] of st.hist[wi]) [...fb].forEach((f, i) => put(g[i], f));
+  cellsOf(L().words[wi]).forEach((c) => st.locked[c] && put(st.locked[c], "g"));
+  // a letter grayed by a duplicate guess is still "in the word" if it was ever yellow/green
+  return s;
+}
+
+// ----- render -----
+function render() {
+  const lv = L(), aw = st.aw, play = st.status === "play";
+  $("#lvl").textContent = `Board ${st.li + 1} of ${LV.length}`;
+  $("#theme").textContent = lv.t;
+  const left = Math.max(0, lv.budget - st.used);
+  $("#left").textContent = left; $("#budget").textContent = lv.budget;
+  $("#nowStars").innerHTML = starsHtml(st.status === "lost" ? 0 : starsFor(st.used, lv.budget));
+  const [t3, t2] = starThresholds(lv.budget);
+  $("#bar").innerHTML = `<i style="width:${(left / lv.budget) * 100}%"></i><u style="left:${(1 - t3 / lv.budget) * 100}%"></u><u style="left:${(1 - t2 / lv.budget) * 100}%"></u>`;
+
+  // grid
+  const g = $("#grid");
+  g.style.setProperty("--cols", lv.cols);
+  const starts = {}; lv.words.forEach((w) => (starts[key(w.r, w.c)] = w.n));
+  const actCells = play ? cellsOf(lv.words[aw]) : [];
+  const d = st.drafts[aw] || {};
+  let html = "";
+  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
+    const k = key(r, c);
+    if (!cellWords[k]) { html += '<div class="cell sp" aria-hidden="true"></div>'; continue; }
+    const cls = ["cell"]; let ch = "", style = "";
+    const ai = actCells.indexOf(k);
+    if (st.locked[k]) { cls.push("g"); ch = st.locked[k]; }
+    if (reveal && cellsOf(lv.words[reveal.wi]).includes(k)) {
+      const i = cellsOf(lv.words[reveal.wi]).indexOf(k);
+      cls.push("rv", "rv-" + reveal.fb[i]); ch = reveal.guess[i]; style = `animation-delay:${i * 110}ms`;
+    } else if (ai >= 0) {
+      cls.push("act");
+      if (!st.locked[k] && d[ai]) { cls.push("pen"); ch = d[ai]; }
+      if (ai === st.pos && !reveal) cls.push("cur");
+    }
+    if (st.status === "lost" && !st.locked[k]) {
+      const w = lv.words[cellWords[k][0]]; cls.push("miss"); ch = w.a[cellsOf(w).indexOf(k)];
+    }
+    const num = starts[k] ? `<small>${starts[k]}</small>` : "";
+    html += `<button class="${cls.join(" ")}" data-k="${k}" style="${style}" aria-label="Row ${r + 1} column ${c + 1}${ch ? ", " + ch : ""}" tabindex="-1">${num}${ch}</button>`;
+  }
+  g.innerHTML = html;
+
+  // active word panel
+  const w = lv.words[aw];
+  $("#nowName").textContent = play ? label(w) : st.status === "won" ? "Board complete" : "Out of guesses";
+  $("#nowInfo").textContent = play ? `${w.a.length} letters · ${st.hist[aw].length} guess${st.hist[aw].length === 1 ? "" : "es"} here` : "";
+  $("#nowTray").innerHTML = play ? yellows(aw).map((y) => `<span class="chip" title="${y} is in this word, somewhere else">${y}</span>`).join("") : "";
+  $("#hist").innerHTML = play ? st.hist[aw].slice().reverse().map(([gs, fb]) => `<div class="hrow">${[...gs].map((ch, i) => `<span class="t ${fb[i]}">${ch}</span>`).join("")}</div>`).join("")
+    : `<div class="row" style="margin:0">${st.status === "won" && st.li < LV.length - 1 ? '<button class="btn" data-act="next">Next board</button>' : ""}<button class="btn ${st.status === "won" ? "alt" : ""}" data-act="again">${st.status === "won" ? "Play again" : "Try again"}</button></div>`;
+
+  // keyboard
+  const ks = play ? keyStates(aw) : {};
+  const rows = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"];
+  $("#kb").innerHTML = rows.map((row) => `<div class="kr">${[...row].map((ch) =>
+    ch === "+" ? '<button class="k wide" data-key="Enter">Enter</button>'
+    : ch === "-" ? '<button class="k wide" data-key="Backspace" aria-label="Delete">⌫</button>'
+    : `<button class="k ${ks[ch] || ""}" data-key="${ch}">${ch}</button>`).join("")}</div>`).join("");
+
+  // word list
+  const sec = (dir, name) => {
+    const items = lv.words.map((x, i) => [x, i]).filter(([x]) => x.d === dir);
+    if (!items.length) return "";
+    return `<h4>${name}</h4>` + items.map(([x, i]) => {
+      const cs = cellsOf(x), done = isSolved(i);
+      const tiles = cs.map((c, j) => st.locked[c] ? `<span class="t g">${st.locked[c]}</span>` : st.status === "lost" ? `<span class="t o" style="color:var(--miss)">${x.a[j]}</span>` : '<span class="t o"></span>').join("");
+      const ys = done ? '<span class="ok">Solved</span>' : yellows(i).map((y) => `<span class="chip sm">${y}</span>`).join("");
+      return `<button class="wr ${play && i === aw ? "on" : ""}" data-w="${i}"><span class="n">${x.n}${dir === "A" ? "A" : "D"}</span><span class="tiles">${tiles}</span><span class="tray">${ys}</span></button>`;
+    }).join("");
+  };
+  $("#wl").innerHTML = sec("A", "Across") + sec("D", "Down");
+  $("#status").textContent = dictState === "loading" ? "Loading the word list…" : dictState === "failed" ? "Couldn't load the word list, so any guess is accepted for now." : "";
+}
+
+// ----- events -----
+$("#grid").addEventListener("click", (e) => {
+  const b = e.target.closest(".cell[data-k]");
+  if (!b || st.status !== "play" || reveal) return;
+  const k = b.dataset.k, ws = cellWords[k].filter((i) => !isSolved(i));
+  if (!ws.length) return;
+  let wi = ws.includes(st.aw) ? st.aw : ws[0];
+  const idx = cellsOf(L().words[wi]).indexOf(k);
+  if (ws.length > 1 && wi === st.aw && idx === st.pos) wi = ws.find((i) => i !== st.aw);
+  
+  select(wi, cellsOf(L().words[wi]).indexOf(k));
+  render();
+});
+$("#wl").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-w]");
+  if (!b || st.status !== "play" || reveal) return;
+  const wi = +b.dataset.w;
+  if (isSolved(wi)) return toast("Already solved");
+  select(wi); render();
+});
+$("#hist").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act]")?.dataset.act;
+  if (a === "next") openBoard(st.li + 1);
+  if (a === "again") { save.boards[st.li] = null; openBoard(st.li); }
+});
+$("#kb").addEventListener("click", (e) => { const b = e.target.closest("[data-key]"); if (b) press(b.dataset.key); });
+function press(k) {
+  if (k === "Enter") submit();
+  else if (k === "Backspace") backspace();
+  else if (/^[A-Z]$/.test(k)) typeLetter(k);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || !st) return;
+  if (e.key === "Enter") { e.preventDefault(); press("Enter"); }
+  else if (e.key === "Backspace") { e.preventDefault(); press("Backspace"); }
+  else if (/^[a-z]$/i.test(e.key)) press(e.key.toUpperCase());
+  else if (st.status === "play" && !reveal && ["Tab", "ArrowDown", "ArrowUp"].includes(e.key)) {
+    e.preventDefault();
+    select(nextUnsolved(st.aw, e.key === "ArrowUp" || e.shiftKey ? -1 : 1)); render();
+  } else if (st.status === "play" && !reveal && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    e.preventDefault();
+    const p = e.key === "ArrowLeft" ? prevOpen(st.pos - 1) : nextOpen(st.pos + 1);
+    if (p >= 0) { st.pos = p; render(); }
+  }
+});
+function showBoards() {
+  const u = unlockedUpTo();
+  $("#lvls").innerHTML = LV.map((l, i) => `<button class="lb ${i === st.li ? "cur" : ""}" data-l="${i}" ${i > u ? "disabled" : ""}>
+    <b>Board ${i + 1}</b><span>${i > u ? "Locked" : esc(l.t)}</span><span class="stars">${starsHtml(save.stars[i] || 0)}</span></button>`).join("");
+  $("#dBoards").showModal();
+}
+$("#lvls").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.disabled) return; $("#dBoards").close(); openBoard(+b.dataset.l); });
+$("#bBoards").addEventListener("click", showBoards);
+$("#bClose").addEventListener("click", () => $("#dBoards").close());
+$("#bHelp").addEventListener("click", () => $("#dHelp").showModal());
+$("#hOk").addEventListener("click", () => $("#dHelp").close());
+for (const id of ["#dHelp", "#dBoards", "#dEnd"]) $(id).addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// ----- boot -----
+async function loadDict() {
+  try {
+    const res = await fetch("words.txt");
+    if (!res.ok) throw new Error(res.status);
+    const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      $("#status").textContent = `Loading the word list… ${Math.round(got / 1024)} KB`;
+    }
+    const text = new TextDecoder().decode(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+    DICT = new Set(text.split(/\r?\n/));
+    dictState = "ready";
+  } catch (e) { dictState = "failed"; }
+  if (st) render();
+}
+async function start(hot) {
+  try { const s = (hot && hot.save) || JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) save = s; } catch (e) {}
+  try {
+    const res = await fetch("levels.json");
+    LV = await res.json();
+  } catch (e) { $("#theme").textContent = "Couldn't load the boards. Try reloading."; return; }
+  loadDict();
+  openBoard(Math.min(save.cur || 0, LV.length - 1));
+  if (!save.seenHelp) { save.seenHelp = true; persist(); $("#dHelp").showModal(); }
+}
+window.claude?.hot?.snapshot?.(() => ({ save }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

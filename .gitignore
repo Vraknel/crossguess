@@ -1,0 +1,7 @@
+# Downloaded source word list (rebuild input, ~1.7 MB)
+enable1.txt
+
+node_modules/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
